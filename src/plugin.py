@@ -29,7 +29,7 @@ from .i18n import _ as tr
 from .sources import Cancelled, Library, SourceError, fs, text
 
 NAME = "Bzyk83 Picon Updater"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 DEFAULT_SOURCE = "https://raw.githubusercontent.com/bzyk83/Bzyk83-Picon-Updater/main/picony/index.json"
 PROFILES = 3
 PREVIEW_DIR = "/tmp/piconupdater_preview"
@@ -73,7 +73,15 @@ cfg.scope = ConfigSelection(default="tv", choices=[
 	("tv", _("channels from TV bouquets")),
 	("tv_radio", _("channels from TV and radio bouquets")),
 	("all", _("all picons of the set"))])
-cfg.by_name = ConfigYesNo(default=True)
+cfg.match = ConfigSelection(default="ref_name", choices=[
+	("ref_name", _("by reference, then by name")),
+	("name_ref", _("by name, then by reference")),
+	("ref", _("only by reference")),
+	("name", _("only by name"))])
+cfg.by_name = ConfigYesNo(default=True)  # setting of the versions up to 1.1
+if not cfg.by_name.value:
+	cfg.match.value = "ref"
+	cfg.by_name.value = True
 cfg.remove = ConfigYesNo(default=True)
 cfg.verify = ConfigYesNo(default=True)
 cfg.auto = ConfigSelection(default="off", choices=[("off", _("off")), ("day", _("every day")), ("week", _("every week"))])
@@ -93,7 +101,7 @@ for number in range(PROFILES):
 
 
 def save_settings():
-	for element in (cfg.source, cfg.scope, cfg.by_name, cfg.remove, cfg.verify, cfg.auto, cfg.hour, cfg.last_run, cfg.last_result):
+	for element in (cfg.source, cfg.scope, cfg.match, cfg.by_name, cfg.remove, cfg.verify, cfg.auto, cfg.hour, cfg.last_run, cfg.last_result):
 		element.save()
 	for item in cfg.profiles:
 		for element in (item.enabled, item.author, item.size, item.style, item.folder, item.fill):
@@ -173,7 +181,7 @@ class Job(object):
 		for folder in folders:
 			if folders.count(folder) > 1:
 				raise SourceError(tr("Two active profiles use the same folder: %s") % text(folder))
-		self.updater = engine.Updater(cfg.source.value, profiles, cfg.scope.value, cfg.by_name.value, cfg.remove.value,
+		self.updater = engine.Updater(cfg.source.value, profiles, cfg.scope.value, cfg.match.value, cfg.remove.value,
 			cfg.verify.value, self.log, self.progress)
 		try:
 			os.remove(engine.LOG_FILE)
@@ -427,8 +435,7 @@ class MainScreen(Base, ConfigListScreen):
 			add("  " + _("Picon folder"), shown(item.folder.value), self.choose_folder)
 			add("  " + _("Fill gaps from other authors"), item.fill)
 		add(_("Which picons"), cfg.scope)
-		if cfg.scope.value != "all":
-			add(_("Match also by channel name (IPTV)"), cfg.by_name)
+		add(_("Matching of picons"), cfg.match)
 		add(_("Remove picons of deleted channels"), cfg.remove)
 		add(_("Automatic update"), cfg.auto)
 		if cfg.auto.value != "off":
@@ -646,8 +653,8 @@ class PreviewScreen(Base):
 
 	def start(self):
 		self.setTitle(_("Preview"))
-		scope, by_name = cfg.scope.value, cfg.by_name.value
-		self.worker = Background(lambda: self.read(scope, by_name), self.ready)
+		scope, match = cfg.scope.value, cfg.match.value
+		self.worker = Background(lambda: self.read(scope, match), self.ready)
 
 	def cleanup(self):
 		if self.worker:
@@ -658,12 +665,12 @@ class PreviewScreen(Base):
 			except OSError:
 				pass
 
-	def read(self, scope, by_name):
+	def read(self, scope, match):
 		entries = self.library.load_set(self.picon_set)
 		names = engine.read_lamedb()
 		chosen, used = [], set()
 		if scope != "all":
-			matcher = engine.Matcher(entries, names, by_name)
+			matcher = engine.Matcher(entries, names, match)
 			for channel in engine.read_channels(scope == "tv_radio", names=names):
 				entry = matcher.find(channel)
 				if entry is not None and id(entry) not in used:

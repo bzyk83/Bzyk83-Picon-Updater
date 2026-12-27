@@ -176,6 +176,22 @@ class Case(unittest.TestCase):
 		self.assertEqual(keys("X/100x60/8bit", "X/100x60/32bit"), [("X", "100x60", "32bit"), ("X", "100x60", "8bit")])
 		self.assertEqual(keys("Zbior/X/100x60/8bit", "Zbior/Y/100x60"), [("X", "100x60", "8bit"), ("Y", "100x60", "")])
 		self.assertEqual(keys("Nazwy - 8bit - X/100x60", "Nazwy - 8bit - X/50x30"), [("Nazwy - 8bit - X", "100x60", ""), ("Nazwy - 8bit - X", "50x30", "")])
+	def test_match_modes(self):
+		self.put("Autor A/220x132/13.0E/tvp1hd", png(220, 132, "N1"))
+		self.put("Autor A/220x132/13.0E/" + TVN, png(220, 132, "R2"))
+		ref, name = Channel("1:0:19:3ABD:514:13E:820000:0:0:0", "TVP 1 HD"), Channel("1:0:1:3DD0:640:13E:820000:0:0:0", "TVN HD")
+		stream = Channel("4097:0:1:0:0:0:0:0:0:0", "TVN HD")
+		lib = Library(self.col)
+		entries, names = lib.load_set(lib.find("Autor A", "220x132", "")), engine.read_lamedb(self.e2)
+		found = lambda match: [getattr(Matcher(entries, names, match).find(c), "stem", None) for c in (ref, name, stream)]
+		self.assertEqual(found("ref_name"), [TVP1, TVN, TVN])
+		self.assertEqual(found("name_ref"), ["tvp1hd", TVN, TVN])
+		self.assertEqual(found("ref"), [TVP1, TVN, None])
+		self.assertEqual(found("name"), ["tvp1hd", None, None])
+		self.update(self.col, scope="all", match="name")
+		self.assertEqual(self.files(), ["kanalzero", "tvp1hd"])
+		self.update(self.col, scope="all", match="ref")
+		self.assertEqual(self.files(), sorted([TVP1, TVN]))
 	def test_other_spellings(self):
 		stems = "tvtrwam nationalgeographicwildhd biznes24tvhd tvn tvnhd tvp1 tv4 axnhd.png tvpolonia mango inultra4k".split()
 		m = Matcher([sources.Entry(s, 1, 1, None, None) for s in stems])

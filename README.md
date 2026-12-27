@@ -6,7 +6,7 @@ Pobiera pikony dla kanałów z bukietów i utrzymuje je aktualne. Napisany od no
 
 OpenATV, OpenPLi, VTi i podobne:
 
-    wget -O /tmp/picon.ipk https://raw.githubusercontent.com/bzyk83/Bzyk83-Picon-Updater/main/paczki/enigma2-plugin-extensions-bzyk83piconupdater_1.1.0_all.ipk
+    wget -O /tmp/picon.ipk https://raw.githubusercontent.com/bzyk83/Bzyk83-Picon-Updater/main/paczki/enigma2-plugin-extensions-bzyk83piconupdater_1.2.0_all.ipk
     opkg install /tmp/picon.ipk
 
 DreamOS: plik `.deb` z katalogu `paczki`, polecenie `dpkg -i`.
@@ -42,10 +42,18 @@ Pliki nazywają się kodem kanału (`1_0_1_3ABD_514_13E_820000_0_0_0.png`) albo 
 
 ## Jak dobierana jest pikona
 
-1. dokładny kod kanału,
-2. ten sam kanał z innym typem usługi (SD/HD/UHD),
-3. nazwa kanału: plik o tej nazwie albo pikona kanału satelitarnego o tej nazwie (przydatne w IPTV),
-4. to samo u innych autorów w tym samym rozmiarze, jeśli włączone jest uzupełnianie braków.
+Ustawienie „Dopasowanie pikon”:
+
+* **po referencjach, potem po nazwie** (domyślnie),
+* **po nazwie, potem po referencjach**,
+* **tylko po referencjach**: pliki nazwane kodem kanału, także dla innego typu usługi (SD/HD/UHD),
+* **tylko po nazwie**: pliki nazwane jak kanał, np. `tvp1hd.png`.
+
+Gdy włączone są oba sposoby, kanał IPTV może też dostać pikonę kanału satelitarnego o tej samej nazwie.
+Jeśli włączone jest uzupełnianie braków, wtyczka szuka potem tak samo u innych autorów w tym samym rozmiarze.
+
+Pikona jest zapisywana w tunerze pod kodem kanału, niezależnie od sposobu dopasowania (przy kopiowaniu całego zestawu pod swoją nazwą).
+Strumienie bez kodu kanału są zapisywane pod nazwą.
 
 Usuwane są tylko pikony, które zapisała ta wtyczka i których nikt później nie podmienił.
 Pikona o tej samej nazwie co nowa jest zastępowana, także gdy pochodzi z innego źródła.

@@ -215,9 +215,10 @@ def read_channels(radio=False, folder=E2_DIR, names=None):
 # ------------------------------------------------------------------ matching
 
 class Matcher(object):
-	"""Finds a picon for a channel in one set."""
+	"""Finds a picon for a channel in one set.
+	match: "ref_name", "name_ref" (the order of searching), "ref" or "name" (only this one)"""
 
-	def __init__(self, entries, lamedb_names=None, by_name=True):
+	def __init__(self, entries, lamedb_names=None, match="ref_name"):
 		self.exact, self.core, self.names, self.sat_names = {}, {}, {}, {}
 		for entry in entries:
 			stem = entry.stem.strip()
@@ -233,22 +234,28 @@ class Matcher(object):
 				for key in (full_name(stem), enigma_name(stem)):
 					if key:
 						self.names.setdefault(key, entry)
-		if by_name and lamedb_names:
+		if match in ("ref_name", "name_ref") and lamedb_names:
 			for key, name in lamedb_names.items():
 				if key in self.core:
 					for alias in (full_name(name), enigma_name(name)):
 						if alias:
 							self.sat_names.setdefault(alias, self.core[key])
-		self.by_name = by_name
+		self.steps = [{"ref": self.find_reference, "name": self.find_name}[step] for step in match.split("_")]
 
 	def find(self, channel):
-		if channel.has_ids:
-			entry = self.exact.get(channel.file)
-			if entry is None and channel.core:
-				entry = self.core.get(channel.core)
+		for step in self.steps:
+			entry = step(channel)
 			if entry is not None:
 				return entry
-		if not channel.name or not (self.by_name or not channel.has_ids):
+		return None
+
+	def find_reference(self, channel):
+		if not channel.has_ids:
+			return None
+		return self.exact.get(channel.file) or (self.core.get(channel.core) if channel.core else None)
+
+	def find_name(self, channel):
+		if not channel.name:
 			return None
 		for key in name_keys(channel.name):
 			entry = self.names.get(key) or self.sat_names.get(key)
@@ -321,10 +328,10 @@ def is_mounted(path):
 
 
 class Updater(object):
-	def __init__(self, address, profiles, scope="tv", by_name=True, remove=True, verify=True,
+	def __init__(self, address, profiles, scope="tv", match="ref_name", remove=True, verify=True,
 			log=None, progress=None, e2_dir=E2_DIR, state_file=STATE_FILE, missing_file=MISSING_FILE):
 		self.address, self.profiles, self.scope = address, profiles, scope
-		self.by_name, self.remove, self.verify = by_name, remove, verify
+		self.match, self.remove, self.verify = match, remove, verify
 		self.log = log or (lambda line: None)
 		self.progress = progress or (lambda done, total: None)
 		self.e2_dir, self.state_file, self.missing_file = e2_dir, state_file, missing_file
@@ -384,7 +391,10 @@ class Updater(object):
 			plan = {}
 			for entry in self.library.load_set(chosen):
 				stem = entry.stem.strip()
-				plan.setdefault(stem.upper() if REF_RE.match(stem) else stem, (entry, False))
+				is_reference = REF_RE.match(stem) is not None
+				if self.match == ("name" if is_reference else "ref") and stem.lower() != "picon_default":
+					continue
+				plan.setdefault(stem.upper() if is_reference else stem, (entry, False))
 			return plan, []
 		plan, left = {}, channels
 		candidates = [chosen] + (self.library.others(chosen) if profile.fill else [])
@@ -400,7 +410,7 @@ class Updater(object):
 					raise
 				self.log(_("Skipped: %s (%s)") % (picon_set.label(), text(err.args[0])))
 				continue
-			matcher = Matcher(entries, names, self.by_name)
+			matcher = Matcher(entries, names, self.match)
 			rest, found = [], 0
 			for channel in left:
 				entry = matcher.find(channel)
