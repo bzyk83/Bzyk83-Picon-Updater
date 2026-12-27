@@ -42,6 +42,7 @@ MAX_CHUNK = 1024 * 1024
 
 SIZE_RE = re.compile(r"(?<!\d)(\d{2,4})\s?[xX]\s?(\d{2,4})(?!\d)")
 SAT_RE = re.compile(r"^\d{1,3}([.,_]\d)?\s?[EWew]$|^(dvb-?[tc]2?|iptv|sat|satellite|picons?|pikony|streams?)$", re.I)
+PROVIDER_RE = re.compile(r"^\s*(nadawcy|nadawca|providers?|piconprov)(?![a-z0-9])[\s\-_]*", re.I)
 
 
 class SourceError(Exception):
@@ -395,13 +396,14 @@ def download_temp(http, url, temp_dir, progress):
 # ------------------------------------------------------------------ library = all sets of a source
 
 class PiconSet(object):
-	def __init__(self, author, size, style, entries=None, url=None, updated=""):
+	def __init__(self, author, size, style, entries=None, url=None, updated="", provider=False):
 		self.author = author
 		self.size = size
 		self.style = style
 		self.entries = entries
 		self.url = url
 		self.updated = updated
+		self.provider = provider  # logos of providers, not of channels
 
 	@property
 	def key(self):
@@ -426,6 +428,13 @@ def split_path(folder):
 	return before, after, size
 
 
+def without_provider(folder):
+	"""Path without the folder which marks logos of providers, and whether there was one."""
+	parts = folder.replace("\\", "/").split("/")
+	rest = [PROVIDER_RE.sub("", part) for part in parts]
+	return "/".join(rest), rest != parts
+
+
 def group_sets(files, make_entry):
 	"""Finds authors, sizes and styles in the folder names of a collection."""
 	folders = {}
@@ -434,7 +443,8 @@ def group_sets(files, make_entry):
 		if name.startswith(".") or "__MACOSX" in folder:
 			continue
 		folders.setdefault(folder, []).append((name, ref))
-	parsed = dict((folder, split_path(folder)) for folder in folders)
+	providers = dict((folder, without_provider(folder)) for folder in folders)
+	parsed = dict((folder, split_path(providers[folder][0])) for folder in folders)
 	# drop leading folders which all sets share (the name of the archive), but not the author
 	starts = [before for before, _after, _size in parsed.values()]
 	common = 0
@@ -448,9 +458,9 @@ def group_sets(files, make_entry):
 		if not size:
 			dimensions = png_size(entries[0].reader.head(entries[0]))
 			size = "%dx%d" % dimensions if dimensions else ""
-		key = (parts[0] if parts else "", size, " ".join(parts[1:]))
+		key = (parts[0] if parts else "", size, " ".join(parts[1:]), providers[folder][1])
 		if key not in sets:
-			sets[key] = PiconSet(key[0], key[1], key[2], [])
+			sets[key] = PiconSet(key[0], key[1], key[2], [], provider=key[3])
 		sets[key].entries.extend(entries)
 	return [sets[key] for key in sorted(sets)]
 
@@ -464,6 +474,7 @@ class Library(object):
 		self.readers = {}
 		self.name = ""
 		self.sets = []
+		self.providers = []  # sets with logos of providers
 		if not self.address:
 			raise SourceError(_("Choose the picon source first."))
 		try:
@@ -483,7 +494,9 @@ class Library(object):
 			self._load_index()
 		else:
 			raise SourceError(_("There is no such file or folder: %s") % self.address)
-		if not self.sets:
+		self.providers += [s for s in self.sets if s.provider]
+		self.sets = [s for s in self.sets if not s.provider]
+		if not self.sets and not self.providers:
 			raise SourceError(_("No picons were found in the source."))
 
 	def _zip_sets(self, address):
@@ -514,11 +527,14 @@ class Library(object):
 			if index.get("format") != 1:
 				raise SourceError(_("This repository needs a newer version of the plugin."))
 			self.name = index.get("name") or ""
-			for item in index["sets"]:
-				link = urljoin(url, item["url"])
-				if not is_url(link):
-					continue
-				self.sets.append(PiconSet(item.get("author") or "", item.get("size") or "", item.get("style") or "", None, link, item.get("updated") or ""))
+			# "providers" is a list of its own, because versions up to 1.3 would give these logos to channels
+			for key in ("sets", "providers"):
+				for item in index[key] if key == "sets" else index.get(key) or []:
+					link = urljoin(url, item["url"])
+					if not is_url(link):
+						continue
+					self.sets.append(PiconSet(item.get("author") or "", item.get("size") or "", item.get("style") or "", None, link,
+						item.get("updated") or "", key == "providers"))
 		except (ValueError, KeyError, TypeError, AttributeError):
 			raise SourceError(_("The address does not lead to a picon repository: %s") % url)
 
@@ -534,8 +550,8 @@ class Library(object):
 			picon_set.entries = entries
 		return picon_set.entries
 
-	def find(self, author, size, style):
-		for picon_set in self.sets:
+	def find(self, author, size, style, provider=False):
+		for picon_set in self.providers if provider else self.sets:
 			if picon_set.key == (text(author), text(size), text(style)):
 				return picon_set
 		return None

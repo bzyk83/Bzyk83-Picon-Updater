@@ -41,6 +41,20 @@ ALIASES = {
 	"kanalzero": "kanalzerotv",
 }
 ALIASES.update([(value, key) for key, value in list(ALIASES.items()) if value not in ALIASES])
+# names of providers in the lists of channels -> the logo
+PROVIDER_ALIASES = {
+	"canalplus": ("cyfraplus", "ncplus", "n", "nplatforma", "platforman", "itineovision", "platformacanalplus", "canalpluspolska", "canalpluspoland"),
+	"polsatbox": ("cyfrowypolsat", "polsatcyfrowy", "cyfrowypolsatsa", "polsat"),
+	"magentatv": ("magentatvpoland", "magentatvpolska", "tmobile", "tmobilepolska"),
+	"pilotwp": ("wppilot", "pilot", "wp"),
+	"tvpvod": ("vodtvp",),
+	"rakutentv": ("rakuten",),
+	"sweettv": ("sweet",),
+	"vantagetelevision": ("vantage", "vantagetv"),
+}
+PROVIDER_ALIASES = dict((alias, logo) for logo, aliases in PROVIDER_ALIASES.items() for alias in aliases)
+# lists of the skin HD Glass17: "part of the address,name"
+IPTV_PROVIDERS = ("my_iptvprov.list", "enigma2/my_iptvprov.list", "iptvprov.list", "enigma2/iptvprov.list")
 SUFFIXES = ("tv", "polska", "poland", "international")
 PREFIX_RE = re.compile(r"^\s*[\[(|]?\s*[A-Z]{2,3}\s*[\])|:]+\s*|^\s*[A-Z]{2}\s+-\s+")
 
@@ -157,6 +171,29 @@ def read_lamedb(folder=E2_DIR):
 				if key:
 					names[key] = rest.partition('"')[0]
 	return names
+
+
+def read_providers(folder=E2_DIR, etc="/etc"):
+	"""Names of providers from lamedb and from the list which the skin HD Glass17 has for streams."""
+	names = set()
+	for path in ("lamedb", "lamedb5"):
+		for line in read_lines(os.path.join(folder, path)):
+			if line.startswith("p:"):
+				names.add(line[2:].split(",")[0].strip())
+			elif line.startswith("s:"):
+				names.add(line.rpartition('"')[2].partition("p:")[2].split(",")[0].strip())
+	for path in IPTV_PROVIDERS:
+		for line in read_lines(os.path.join(etc, path)):
+			if line.count(",") == 1:
+				names.add(line.split(",")[1].strip())
+	names.discard("")
+	return sorted(names)
+
+
+def provider_file(name):
+	"""Name of the file in the way skins with piconProv build it: 'Canal+' -> 'CANAL+'."""
+	name = "".join(c for c in text(name) if 31 < ord(c) < 128 and c not in ",()").strip().upper()
+	return "" if "/" in name or name.startswith(".") else name
 
 
 def read_channels(radio=False, folder=E2_DIR, names=None):
@@ -329,8 +366,9 @@ def is_mounted(path):
 
 class Updater(object):
 	def __init__(self, address, profiles, scope="tv", match="ref_name", remove=True, verify=True,
-			log=None, progress=None, e2_dir=E2_DIR, state_file=STATE_FILE, missing_file=MISSING_FILE):
+			log=None, progress=None, providers=None, e2_dir=E2_DIR, state_file=STATE_FILE, missing_file=MISSING_FILE):
 		self.address, self.profiles, self.scope = address, profiles, scope
+		self.providers = providers  # a profile for logos of providers
 		self.match, self.remove, self.verify = match, remove, verify
 		self.log = log or (lambda line: None)
 		self.progress = progress or (lambda done, total: None)
@@ -367,8 +405,13 @@ class Updater(object):
 					for channel in self._profile(profile, channels, names, state, result):
 						missing[channel.target()] = channel
 				except (SourceError, IOError, OSError) as err:
-					result.errors.append(u"%s: %s" % (profile.folder, text(str(err)) if not isinstance(err, SourceError) else text(err.args[0])))
-					self.log(_("Error: %s") % result.errors[-1])
+					self._failed(profile, err, result)
+			if self.providers:
+				self.log("--- " + _("Provider logos: %s") % self.providers.folder)
+				try:
+					self._provider_logos(self.providers, state, result)
+				except (SourceError, IOError, OSError) as err:
+					self._failed(self.providers, err, result)
 			result.missing = sorted([(c.name, ":".join(c.fields)) for c in missing.values()], key=lambda x: (x[0].lower(), x[1]))
 			result.downloaded = self.library.downloaded
 		finally:
@@ -380,6 +423,30 @@ class Updater(object):
 			pass
 		self.log(_("Done: %s") % result.summary())
 		return result
+
+	def _failed(self, profile, err, result):
+		result.errors.append(u"%s: %s" % (profile.folder, text(err.args[0]) if isinstance(err, SourceError) else text(str(err))))
+		self.log(_("Error: %s") % result.errors[-1])
+
+	def _provider_logos(self, profile, state, result):
+		chosen = self.library.find(profile.author, profile.size, profile.style, True)
+		if chosen is None:
+			raise SourceError(_("The chosen set is not in the source. Choose the author and the size again."))
+		self.log(_("Set: %s") % chosen.label())
+		plan, logos, found = {}, {}, 0
+		for entry in self.library.load_set(chosen):
+			stem = entry.stem.strip()
+			logos.setdefault(full_name(stem), entry)
+			plan[stem.lower() if stem.lower() == "picon_default" else stem.upper()] = (entry, False)
+		for name in read_providers(self.e2_dir):
+			key = full_name(name)
+			entry = logos.get(key) or logos.get(PROVIDER_ALIASES.get(key))
+			stem = provider_file(name)
+			if entry is not None and stem:
+				plan[stem] = (entry, False)
+				found += 1
+		self.log(_("Providers with a logo: %d") % found)
+		self._store(profile.folder, plan, set(), state, result)
 
 	def _plan(self, profile, channels, names):
 		"""{file stem: (entry, comes from another author)}, channels without a picon"""
@@ -425,10 +492,16 @@ class Updater(object):
 		return plan, left
 
 	def _profile(self, profile, channels, names, state, result):
-		folder = profile.folder
-		if not is_mounted(folder):
+		if not is_mounted(profile.folder):
 			raise SourceError(_("The disk with this folder is not connected."))
 		plan, missing = self._plan(profile, channels, names)
+		self._store(profile.folder, plan, set(c.target() for c in missing), state, result)
+		return missing
+
+	def _store(self, folder, plan, spare, state, result):
+		"""Writes the files of the plan; our files which are neither in it nor in spare are removed."""
+		if not is_mounted(folder):
+			raise SourceError(_("The disk with this folder is not connected."))
 		if not os.path.isdir(fs(folder)):
 			os.makedirs(fs(folder))
 		ours = state.setdefault(folder, {})
@@ -451,7 +524,7 @@ class Updater(object):
 				needed += (entry.size + 4095) // 4096 * 4096
 
 		if self.remove:
-			keep = set(plan) | set(c.target() for c in missing)
+			keep = set(plan) | spare
 			for stem in [s for s in ours if s not in keep]:
 				path = os.path.join(folder, stem + ".png")
 				# a file which somebody has replaced in the meantime is not ours any more
@@ -488,7 +561,6 @@ class Updater(object):
 				self.progress(done, len(todo))
 		if bad:
 			self.log(_("Files which are not PNG pictures, skipped: %d") % bad)
-		return missing
 
 
 def timestamp():

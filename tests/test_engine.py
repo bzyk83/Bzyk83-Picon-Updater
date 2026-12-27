@@ -198,6 +198,33 @@ class Case(unittest.TestCase):
 		find = lambda n: getattr(m.find(Channel("1:0:1:1:2:3:820000:0:0:0", n)), "stem", None)
 		self.assertEqual([find(n) for n in ("Trwam HD", "Nat Geo Wild HD", "Biznes24", "TVN HD", "AXN HD", "InUltra", "TVN 7", "TVP 2", "4", "TV 1")],
 			["tvtrwam", "nationalgeographicwildhd", "biznes24tvhd", "tvnhd", "axnhd", "inultra4k", None, None, None, None])
+	def test_providers(self):
+		self.put("Autor A/Nadawcy/220x132/canalplus", png(220, 132, "P1"))
+		self.put("Autor A/Nadawcy/220x132/polsatbox", png(220, 132, "P2"))
+		self.write("lamedb", u"eDVB services /4/\nservices\n3abd:00820000:0514:013e:25:0:0\nTVP 1 HD\np:Canal+,c:001\n"
+			u"1:00820000:2:013e:1:0:0\nX\np:CYFROWY POLSAT\n2:00820000:2:013e:1:0:0\nY\np:Inny\n3:00820000:2:013e:1:0:0\nZ\np:a/b\nend\n")
+		self.write("userbouquet.a.tv", "#SERVICE 1:0:1:3ABE:514:13E:820000:0:0:0::Canal+\n#DESCRIPTION Canal+\n#SERVICE 1:0:19:3ABD:514:13E:820000:0:0:0:\n")
+		tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "make_repo.py")
+		self.assertEqual(subprocess.call(["/usr/bin/env", "python3", tool, self.col, self.d + "/repo"], stdout=open(os.devnull, "w")), 0)
+		index = json.load(io.open(self.d + "/repo/index.json", encoding="utf-8"))
+		self.assertEqual([s["url"] for s in index["providers"]], ["sets/autor-a-nadawcy-220x132.zip"])
+		self.assertEqual(len(index["sets"]), 3)
+		logos = os.path.join(self.d, "piconProv")
+		for source in (self.col, self.zip(), self.serve() + "repo/"):
+			r = self.update(source, providers=Profile(logos, "Autor A", "220x132", ""))
+			self.assertEqual((r.errors, len(r.missing)), ([], 1))  # the channel Canal+ gets no logo of the provider
+			self.assertEqual(self.files(logos), ["CANAL+", "CANALPLUS", "CYFROWY POLSAT", "POLSATBOX"])
+			self.assertEqual(self.files(), [TVP1.replace("1_0_1_", "1_0_19_")])
+		self.write("lamedb", "eDVB services /5/\ns:1:00820000:2:013e:1:0:0,\"A, B\",p:nc+,c:001\n")
+		self.update(self.col, providers=Profile(logos, "Autor A", "220x132", ""))
+		self.assertEqual(self.files(logos), ["CANALPLUS", "NC+", "POLSATBOX"])
+		r = self.update(self.col, providers=Profile(logos, "Autor B", "220x132", ""))
+		self.assertEqual(len(r.errors), 1)
+		self.assertEqual(engine.provider_file(u"T\u00d3P (PL), x"), "TP PL X")
+		os.mkdir(self.e2 + "/enigma2")
+		self.write("my_iptvprov.list", ".pilot.wp.pl,Pilot WP\n"); self.write("enigma2/iptvprov.list", "x,y,z\nudp,Sweet.TV\n")
+		self.assertEqual(engine.read_providers(self.e2, self.e2), ["Pilot WP", "Sweet.TV", "nc+"])
+
 	def test_nested_and_lamedb5(self):
 		os.remove(os.path.join(self.e2, "lamedb"))
 		self.write("lamedb5", 'eDVB services /5/\ns:3abd:00820000:0514:013e:25:0:0,"TVP 1 HD",p:X\n')

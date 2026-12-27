@@ -29,7 +29,7 @@ from .i18n import _ as tr
 from .sources import Cancelled, Library, SourceError, fs, text
 
 NAME = "Bzyk83 Picon Updater"
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 DEFAULT_SOURCE = "https://raw.githubusercontent.com/bzyk83/Bzyk83-Picon-Updater/main/picony/index.json"
 PROFILES = 3
 PREVIEW_DIR = "/tmp/piconupdater_preview"
@@ -67,6 +67,18 @@ def default_folder():
 	return "/usr/share/enigma2/picon"
 
 
+def default_provider_folder():
+	"""The folder which the skin reads, as far as it can be found."""
+	try:
+		base = config.plugins.setupGlass17.par39.value  # HD Glass17
+		if base:
+			return os.path.join(base, "piconProv")
+	except (AttributeError, KeyError):
+		pass
+	found = [f for f in ["/usr/share/enigma2/piconProv", "/piconProv"] + sorted(glob.glob("/media/*/piconProv")) if os.path.isdir(f)]
+	return found[0] if found else "/usr/share/enigma2/piconProv"
+
+
 cfg = config.plugins.piconupdater = ConfigSubsection()
 cfg.source = ConfigText(default=DEFAULT_SOURCE, fixed_size=False)
 cfg.scope = ConfigSelection(default="tv", choices=[
@@ -82,6 +94,9 @@ cfg.by_name = ConfigYesNo(default=True)  # setting of the versions up to 1.1
 if not cfg.by_name.value:
 	cfg.match.value = "ref"
 	cfg.by_name.value = True
+cfg.providers = ConfigYesNo(default=False)
+cfg.provider_set = ConfigText(default="", fixed_size=False)  # author|size|style
+cfg.provider_folder = ConfigText(default="", fixed_size=False)  # empty: default_provider_folder()
 cfg.remove = ConfigYesNo(default=True)
 cfg.verify = ConfigYesNo(default=True)
 cfg.auto = ConfigSelection(default="off", choices=[("off", _("off")), ("day", _("every day")), ("week", _("every week"))])
@@ -101,8 +116,16 @@ for number in range(PROFILES):
 	cfg.profiles.append(profile)
 
 
+def provider_key():
+	return tuple((text(cfg.provider_set.value).split(u"|") + [u"", u"", u""])[:3])
+
+
+def provider_folder():
+	return cfg.provider_folder.value or default_provider_folder()
+
+
 def save_settings():
-	for element in (cfg.source, cfg.scope, cfg.match, cfg.by_name, cfg.remove, cfg.verify, cfg.check_version, cfg.auto, cfg.hour, cfg.last_run, cfg.last_result):
+	for element in (cfg.source, cfg.scope, cfg.match, cfg.by_name, cfg.providers, cfg.provider_set, cfg.provider_folder, cfg.remove, cfg.verify, cfg.check_version, cfg.auto, cfg.hour, cfg.last_run, cfg.last_result):
 		element.save()
 	for item in cfg.profiles:
 		for element in (item.enabled, item.author, item.size, item.style, item.folder, item.fill):
@@ -177,13 +200,16 @@ class Job(object):
 		profiles = [engine.Profile(p.folder.value, p.author.value, p.size.value, p.style.value, p.fill.value)
 			for p in cfg.profiles if p.enabled.value]
 		folders = [p.folder for p in profiles]
-		if not profiles:
+		providers = engine.Profile(provider_folder(), *provider_key()) if cfg.providers.value else None
+		if providers:
+			folders.append(providers.folder)
+		if not folders:
 			raise SourceError(tr("No profile is active. Turn on at least one profile."))
 		for folder in folders:
 			if folders.count(folder) > 1:
-				raise SourceError(tr("Two active profiles use the same folder: %s") % text(folder))
+				raise SourceError(tr("The same folder is set twice: %s") % text(folder))
 		self.updater = engine.Updater(cfg.source.value, profiles, cfg.scope.value, cfg.match.value, cfg.remove.value,
-			cfg.verify.value, self.log, self.progress)
+			cfg.verify.value, self.log, self.progress, providers)
 		try:
 			os.remove(engine.LOG_FILE)
 		except OSError:
@@ -403,6 +429,11 @@ class MainScreen(Base, ConfigListScreen):
 			self.library = library
 			for item in cfg.profiles:
 				self.fix_choice(item)
+			providers = library.providers
+			if providers and not library.find(*(provider_key() + (True,))):
+				wanted = [text(x) for x in (cfg.profiles[0].author.value, cfg.profiles[0].size.value, cfg.profiles[0].style.value)]
+				best = max(providers, key=lambda s: [a == b for a, b in zip(s.key, wanted)])
+				cfg.provider_set.value = native(u"|".join(best.key))
 			self.show_status()
 		self.build()
 
@@ -444,6 +475,9 @@ class MainScreen(Base, ConfigListScreen):
 			add("  " + _("Fill gaps from other authors"), item.fill)
 		add(_("Which picons"), cfg.scope)
 		add(_("Matching of picons"), cfg.match)
+		add(_("Provider logos"), cfg.providers)
+		if cfg.providers.value:
+			self.add_provider_rows(add, shown)
 		add(_("Remove picons of deleted channels"), cfg.remove)
 		add(_("Automatic update"), cfg.auto)
 		if cfg.auto.value != "off":
@@ -454,6 +488,18 @@ class MainScreen(Base, ConfigListScreen):
 		self.rows = rows
 		self["config"].list = [row for row, _action in rows]
 		self["config"].l.setList(self["config"].list)
+
+	def add_provider_rows(self, add, shown):
+		sets = self.library.providers if self.library else []
+		if sets:
+			choices = [(native(u"|".join(s.key)), native(s.label())) for s in sets]
+			current = cfg.provider_set.value
+			element = NoSave(ConfigSelection(choices=choices, default=current if current in dict(choices) else choices[0][0]))
+			element.piconupdater_field = "provider_set"
+			add("  " + _("Set of logos"), element, lambda: self.choose(_("Set of logos"), choices, "provider_set"))
+		elif self.library:
+			add("  " + _("Set of logos"), shown(_("none in this source")))
+		add("  " + _("Folder of logos"), shown(provider_folder()), self.choose_provider_folder)
 
 	def add_set_rows(self, add, item):
 		sets = self.library.sets
@@ -480,6 +526,10 @@ class MainScreen(Base, ConfigListScreen):
 			self.build()
 
 	def set_field(self, field, value):
+		if field == "provider_set":
+			cfg.provider_set.value = value
+			self.build()
+			return
 		item = self.profile()
 		getattr(item, field).value = value
 		if self.library:
@@ -551,6 +601,27 @@ class MainScreen(Base, ConfigListScreen):
 		folder = os.path.normpath((folder or "").strip() or "/")
 		if folder.startswith("/") and folder.strip("/"):
 			self.profile().folder.value = folder
+			self.build()
+
+	def choose_provider_folder(self):
+		folders = [default_provider_folder(), "/usr/share/enigma2/piconProv", "/media/hdd/piconProv", "/media/usb/piconProv"]
+		folders += sorted(glob.glob("/media/*/piconProv*")) + [provider_folder()]
+		folders = [f for i, f in enumerate(folders) if f not in folders[:i]]
+		choices = [(_("other folder..."), None)] + [(f, f) for f in folders]
+		self.session.openWithCallback(self.provider_folder_chosen, ChoiceBox, title=_("Folder of logos"), list=choices)
+
+	def provider_folder_chosen(self, answer):
+		if not answer:
+			return
+		if answer[1] is None:
+			self.session.openWithCallback(self.set_provider_folder, VirtualKeyBoard, title=_("Folder of logos"), text=provider_folder())
+		else:
+			self.set_provider_folder(answer[1])
+
+	def set_provider_folder(self, folder):
+		folder = os.path.normpath((folder or "").strip() or "/")
+		if folder.startswith("/") and folder.strip("/"):
+			cfg.provider_folder.value = "" if folder == default_provider_folder() else folder
 			self.build()
 
 	# ---- update of the plugin

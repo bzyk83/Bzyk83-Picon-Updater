@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.4.0
+- Loga nadawców (piconProv), osobno od pikon kanałów; włącza je „Loga nadawców” w ustawieniach.
+
 ## 1.3.0
 - Aktualizacja wtyczki z GitHuba prosto z jej menu.
 
