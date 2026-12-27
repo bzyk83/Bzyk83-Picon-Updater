@@ -24,12 +24,12 @@ from Screens.Screen import Screen
 from Screens.Standby import TryQuitMainloop
 from Screens.VirtualKeyBoard import VirtualKeyBoard
 
-from . import engine
+from . import engine, selfupdate
 from .i18n import _ as tr
 from .sources import Cancelled, Library, SourceError, fs, text
 
 NAME = "Bzyk83 Picon Updater"
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 DEFAULT_SOURCE = "https://raw.githubusercontent.com/bzyk83/Bzyk83-Picon-Updater/main/picony/index.json"
 PROFILES = 3
 PREVIEW_DIR = "/tmp/piconupdater_preview"
@@ -86,6 +86,7 @@ cfg.remove = ConfigYesNo(default=True)
 cfg.verify = ConfigYesNo(default=True)
 cfg.auto = ConfigSelection(default="off", choices=[("off", _("off")), ("day", _("every day")), ("week", _("every week"))])
 cfg.hour = ConfigSelection(default="4", choices=[(str(h), "%02d:00" % h) for h in range(24)])
+cfg.check_version = ConfigYesNo(default=True)
 cfg.last_run = ConfigText(default="0", fixed_size=False)
 cfg.last_result = ConfigText(default="", fixed_size=False)
 cfg.profiles = ConfigSubList()
@@ -101,7 +102,7 @@ for number in range(PROFILES):
 
 
 def save_settings():
-	for element in (cfg.source, cfg.scope, cfg.match, cfg.by_name, cfg.remove, cfg.verify, cfg.auto, cfg.hour, cfg.last_run, cfg.last_result):
+	for element in (cfg.source, cfg.scope, cfg.match, cfg.by_name, cfg.remove, cfg.verify, cfg.check_version, cfg.auto, cfg.hour, cfg.last_run, cfg.last_result):
 		element.save()
 	for item in cfg.profiles:
 		for element in (item.enabled, item.author, item.size, item.style, item.folder, item.fill):
@@ -327,11 +328,11 @@ class Base(Screen):
 class MainScreen(Base, ConfigListScreen):
 	def __init__(self, session):
 		# the list on DreamOS doesn't know the attribute "font"
-		font = "" if DREAMOS else 'font="Regular;%d" itemHeight="%d"' % (px(20), px(30))
+		font = "" if DREAMOS else 'font="Regular;%d" itemHeight="%d"' % (px(20), px(28))
 		self.skin = make_skin("PiconUpdaterMain", '''
 			<widget name="config" position="%d,%d" size="%d,%d" %s scrollbarMode="showOnDemand" />
 			<widget name="status" position="%d,%d" size="%d,%d" font="Regular;%d" valign="center" />''' % (
-			px(20), px(10), px(860), px(420), font, px(20), px(440), px(860), px(104), px(18)))
+			px(20), px(8), px(860), px(450), font, px(20), px(464), px(860), px(86), px(18)))
 		Base.__init__(self, session, (_("Close"), _("Update"), _("Preview"), _("Missing picons")))
 		ConfigListScreen.__init__(self, [], session=session, on_change=self.changed)
 		self["status"] = Label("")
@@ -345,6 +346,9 @@ class MainScreen(Base, ConfigListScreen):
 		}, -2)
 		self.library = None
 		self.worker = None
+		self.checker = None  # work on the update of the plugin
+		self.new_version = None
+		self.version_state = ""
 		self.rows = []
 		self.number = NoSave(ConfigSelection(default="0", choices=[(str(i), str(i + 1)) for i in range(PROFILES)]))
 		self.build()
@@ -357,8 +361,12 @@ class MainScreen(Base, ConfigListScreen):
 			self.load()
 		else:
 			self.show_status()
+		if cfg.check_version.value:
+			self.check_version()
 
 	def cleanup(self):
+		if self.checker:
+			self.checker.abandon()
 		if self.worker:
 			self.worker.abandon()
 		if self.library:
@@ -441,6 +449,8 @@ class MainScreen(Base, ConfigListScreen):
 		if cfg.auto.value != "off":
 			add(_("Time of the update"), cfg.hour)
 		add(_("Check HTTPS certificates"), cfg.verify)
+		add(_("Look for a new version when the plugin opens"), cfg.check_version)
+		add(_("Plugin version"), shown(self.version_text()), self.version_pressed)
 		self.rows = rows
 		self["config"].list = [row for row, _action in rows]
 		self["config"].l.setList(self["config"].list)
@@ -542,6 +552,76 @@ class MainScreen(Base, ConfigListScreen):
 		if folder.startswith("/") and folder.strip("/"):
 			self.profile().folder.value = folder
 			self.build()
+
+	# ---- update of the plugin
+
+	def version_text(self):
+		installed = selfupdate.installed_version()
+		if installed and installed != VERSION:
+			return native(tr("%s installed, restart the GUI") % installed)
+		if self.new_version:
+			return native(tr("%s, new: %s, press OK") % (VERSION, self.new_version["version"]))
+		return native(tr(self.version_state or "%s, press OK to check for a newer one") % VERSION)
+
+	def check_version(self, asked=False):
+		if self.checker:
+			return
+		self.version_state = "%s, checking..."
+		self.build()
+		self.checker = Background(selfupdate.check, lambda info, error: self.version_checked(info, error, asked))
+
+	def version_checked(self, info, error, asked):
+		self.checker = None
+		self.version_state = "" if error else "%s, the newest one"
+		self.new_version = info if info and selfupdate.is_newer(info["version"], VERSION) else None
+		self.build()
+		if not self.execing:  # another window is open, the list shows the new version anyway
+			return
+		if error and asked:
+			self.info(tr("Error: %s") % error, MessageBox.TYPE_ERROR)
+		elif self.new_version and selfupdate.installed_version() == VERSION:
+			self.ask_install()
+
+	def version_pressed(self):
+		installed = selfupdate.installed_version()
+		if installed and installed != VERSION:
+			self.ask_restart(installed)
+		elif self.new_version:
+			self.ask_install()
+		else:
+			self.check_version(True)
+
+	def ask_install(self):
+		message = tr("Version %s of the plugin is available. Install it now?") % self.new_version["version"]
+		if self.new_version["changes"]:
+			message += u"\n\n" + text(self.new_version["changes"])
+		self.session.openWithCallback(self.install_answer, MessageBox, native(message), MessageBox.TYPE_YESNO)
+
+	def install_answer(self, answer):
+		if not answer or self.checker:
+			return
+		if Job.current and Job.current.running():
+			self.info(tr("Wait until the update of picons ends."))
+			return
+		info = self.new_version
+		self.show_status(tr("Installing version %s...") % info["version"])
+		self.checker = Background(lambda: selfupdate.install(info), self.installed)
+
+	def installed(self, version, error):
+		self.checker = None
+		self.show_status(tr("Error: %s") % error if error else None)
+		self.build()
+		if self.execing and version:
+			self.ask_restart(version)
+
+	def ask_restart(self, version):
+		save_settings()
+		self.session.openWithCallback(self.restart_answer, MessageBox,
+			native(tr("Version %s is installed. It starts working after the GUI restart. Restart now?") % version), MessageBox.TYPE_YESNO)
+
+	def restart_answer(self, answer):
+		if answer:
+			self.session.open(TryQuitMainloop, 3)
 
 	# ---- buttons
 

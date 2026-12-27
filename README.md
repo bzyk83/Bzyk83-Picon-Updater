@@ -6,12 +6,14 @@ Pobiera pikony dla kanałów z bukietów i utrzymuje je aktualne. Napisany od no
 
 OpenATV, OpenPLi, VTi i podobne:
 
-    wget -O /tmp/picon.ipk https://raw.githubusercontent.com/bzyk83/Bzyk83-Picon-Updater/main/paczki/enigma2-plugin-extensions-bzyk83piconupdater_1.2.0_all.ipk
+    wget -O /tmp/picon.ipk https://raw.githubusercontent.com/bzyk83/Bzyk83-Picon-Updater/main/paczki/enigma2-plugin-extensions-bzyk83piconupdater_1.3.0_all.ipk
     opkg install /tmp/picon.ipk
 
 DreamOS: plik `.deb` z katalogu `paczki`, polecenie `dpkg -i`.
 
 Potem restart GUI. Wtyczka jest w menu wtyczek jako „Bzyk83 Picon Updater”.
+
+Następne wersje zainstalujesz z menu wtyczki: sama sprawdza GitHub przy otwarciu i pyta o zgodę. Można też nacisnąć OK na pozycji „Wersja wtyczki”.
 
 ## Pikony
 
@@ -72,6 +74,8 @@ Serwer obsługujący zakresy (HTTP Range) pozwala pobierać tylko potrzebne piko
 * `/tmp/piconupdater_missing.txt`: kanały bez pikony
 
 ## Budowanie i testy
+
+Nowe wydanie: numer w `src/plugin.py` (`VERSION`), opis w `ZMIANY.md`, potem `sh build.sh`, który tworzy paczki i `paczki/version.json`.
 
     sh build.sh
     python3 tests/test_engine.py

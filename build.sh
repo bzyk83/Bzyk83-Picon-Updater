@@ -39,4 +39,19 @@ chmod 755 "$ROOT" "$ROOT/DEBIAN/postinst" "$ROOT/DEBIAN/postrm"
 find "$ROOT$TARGET" -type f -exec chmod 644 {} +
 dpkg-deb --root-owner-group -Zgzip --build "$ROOT" "paczki/${NAME}_${VERSION}_all.deb" >/dev/null
 cp "paczki/${NAME}_${VERSION}_all.deb" "paczki/${NAME}_${VERSION}_all.ipk"
+python3 - "$VERSION" "$NAME" <<'EOF'
+import hashlib, json, re, sys
+version, name = sys.argv[1:]
+packages = {}
+for kind in ("ipk", "deb"):
+    file = "%s_%s_all.%s" % (name, version, kind)
+    with open("paczki/" + file, "rb") as f:
+        packages[kind] = {"file": file, "sha256": hashlib.sha256(f.read()).hexdigest()}
+with open("ZMIANY.md", encoding="utf-8") as f:
+    section = re.search(r"^## %s\n(.*?)(?=^## |\Z)" % re.escape(version), f.read(), re.S | re.M)
+if not section:
+    sys.exit("No section %s in ZMIANY.md" % version)
+with open("paczki/version.json", "w", encoding="utf-8") as f:
+    json.dump({"version": version, "changes": section.group(1).strip(), "packages": packages}, f, ensure_ascii=False, indent=1)
+EOF
 ls -l paczki

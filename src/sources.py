@@ -81,8 +81,9 @@ def png_size(head):
 # ------------------------------------------------------------------ HTTP
 
 class Http(object):
-	def __init__(self, verify=True):
+	def __init__(self, verify=True, strict=False):
 		self.verify = verify
+		self.strict = strict  # the setting for picons doesn't apply
 
 	def open(self, url, headers=None):
 		parts = urlsplit(url)
@@ -98,6 +99,8 @@ class Http(object):
 		except (URLError, ssl.SSLError, EnvironmentError) as err:
 			reason = str(getattr(err, "reason", err))
 			if "CERTIFICATE" in reason.upper():
+				if self.strict:
+					raise SourceError(_("The HTTPS certificate cannot be verified. Check the clock of the receiver or install the new version by hand."))
 				raise SourceError(_("The HTTPS certificate cannot be verified. Check the clock of the receiver or turn off certificate checking in the settings."))
 			raise SourceError(_("No connection with the server: %s") % reason)
 
