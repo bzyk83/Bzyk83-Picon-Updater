@@ -21,7 +21,7 @@ Katalog [`picony`](picony) to domyślne źródło wtyczki. Każdy zestaw jest os
 
 | Autor | Rozmiary | Warianty |
 |---|---|---|
-| zet71 | 50x30, 100x60, 220x94, 220x132, 330x198, 400x170, 400x240 | 32bit (nazwy i referencje), 8bit (nazwy) |
+| zet71 | 50x30, 100x60, 220x94, 220x132, 330x198, 400x170, 400x240 | 32bit, 8bit (nazwy i referencje) |
 
 Pikony są dziełem podanych autorów, a logotypy należą do ich właścicieli.
 
