@@ -1,14 +1,14 @@
 {
- "version": "1.4.0",
- "changes": "- Loga nadawców (piconProv), osobno od pikon kanałów; włącza je „Loga nadawców” w ustawieniach.",
+ "version": "1.4.1",
+ "changes": "- Loga nadawców trafiają też do katalogu `piconProv_220x132`, z którego czytają niektóre ekrany HD Glass17.\n- Dziennik pokazuje, którzy nadawcy mają logo, a którzy nie.",
  "packages": {
   "ipk": {
-   "file": "enigma2-plugin-extensions-bzyk83piconupdater_1.4.0_all.ipk",
-   "sha256": "a613dc0f6af4b8615eeb219a486b379ac6ecd362061d9840804e7c138b0d0ad7"
+   "file": "enigma2-plugin-extensions-bzyk83piconupdater_1.4.1_all.ipk",
+   "sha256": "86a968e01ce2e52da920f2ec88009cdd153875a38ad4c9689f4d6dc3ba5a95f9"
   },
   "deb": {
-   "file": "enigma2-plugin-extensions-bzyk83piconupdater_1.4.0_all.deb",
-   "sha256": "a613dc0f6af4b8615eeb219a486b379ac6ecd362061d9840804e7c138b0d0ad7"
+   "file": "enigma2-plugin-extensions-bzyk83piconupdater_1.4.1_all.deb",
+   "sha256": "86a968e01ce2e52da920f2ec88009cdd153875a38ad4c9689f4d6dc3ba5a95f9"
   }
  }
 }

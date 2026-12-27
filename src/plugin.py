@@ -29,7 +29,7 @@ from .i18n import _ as tr
 from .sources import Cancelled, Library, SourceError, fs, text
 
 NAME = "Bzyk83 Picon Updater"
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 DEFAULT_SOURCE = "https://raw.githubusercontent.com/bzyk83/Bzyk83-Picon-Updater/main/picony/index.json"
 PROFILES = 3
 PREVIEW_DIR = "/tmp/piconupdater_preview"

@@ -144,8 +144,8 @@ def read_lines(path):
 		return []
 
 
-def read_lamedb(folder=E2_DIR):
-	"""{core key: channel name} from lamedb (version 4) or lamedb5."""
+def read_lamedb(folder=E2_DIR, provider=False):
+	"""{core key: name of the channel or of its provider} from lamedb (version 4) or lamedb5."""
 	names = {}
 	lines = read_lines(os.path.join(folder, "lamedb"))
 	if lines and "/5/" not in lines[0]:
@@ -160,7 +160,7 @@ def read_lamedb(folder=E2_DIR):
 			if len(parts) >= 5:
 				key = core_key(["1", "0", "1", parts[0], parts[2], parts[3], parts[1]])
 				if key:
-					names[key] = lines[i + 1]
+					names[key] = provider_name(lines[i + 2]) if provider and i + 2 < len(lines) else lines[i + 1]
 		return names
 	for line in lines or read_lines(os.path.join(folder, "lamedb5")):
 		if line.startswith("s:"):
@@ -169,19 +169,18 @@ def read_lamedb(folder=E2_DIR):
 			if len(parts) >= 5:
 				key = core_key(["1", "0", "1", parts[0], parts[2], parts[3], parts[1]])
 				if key:
-					names[key] = rest.partition('"')[0]
+					names[key] = provider_name(rest.rpartition('"')[2]) if provider else rest.partition('"')[0]
 	return names
+
+
+def provider_name(line):
+	"""'p:Canal+,c:0000b1' -> 'Canal+'"""
+	return line.partition("p:")[2].split(",")[0].strip()
 
 
 def read_providers(folder=E2_DIR, etc="/etc"):
 	"""Names of providers from lamedb and from the list which the skin HD Glass17 has for streams."""
-	names = set()
-	for path in ("lamedb", "lamedb5"):
-		for line in read_lines(os.path.join(folder, path)):
-			if line.startswith("p:"):
-				names.add(line[2:].split(",")[0].strip())
-			elif line.startswith("s:"):
-				names.add(line.rpartition('"')[2].partition("p:")[2].split(",")[0].strip())
+	names = set(read_lamedb(folder, True).values())
 	for path in IPTV_PROVIDERS:
 		for line in read_lines(os.path.join(etc, path)):
 			if line.count(",") == 1:
@@ -433,7 +432,7 @@ class Updater(object):
 		if chosen is None:
 			raise SourceError(_("The chosen set is not in the source. Choose the author and the size again."))
 		self.log(_("Set: %s") % chosen.label())
-		plan, logos, found = {}, {}, 0
+		plan, logos, found, unknown = {}, {}, [], []
 		for entry in self.library.load_set(chosen):
 			stem = entry.stem.strip()
 			logos.setdefault(full_name(stem), entry)
@@ -444,9 +443,18 @@ class Updater(object):
 			stem = provider_file(name)
 			if entry is not None and stem:
 				plan[stem] = (entry, False)
-				found += 1
-		self.log(_("Providers with a logo: %d") % found)
+				found.append(name)
+			else:
+				unknown.append(name)
+		self.log(_("Providers with a logo: %s") % (u", ".join(found) or "-"))
+		# lamedb has hundreds of them, only those from the bouquets matter
+		by_channel = read_lamedb(self.e2_dir, True)
+		used = set(by_channel.get(channel.core) for channel in read_channels(False, self.e2_dir))
+		self.log(_("Providers without a logo: %s") % (u", ".join(n for n in unknown if n in used) or "-"))
 		self._store(profile.folder, plan, set(), state, result)
+		second = profile.folder + "_220x132"  # some screens of HD Glass17 read only this one
+		if os.path.isdir(fs(second)):
+			self._store(second, plan, set(), state, result)
 
 	def _plan(self, profile, channels, names):
 		"""{file stem: (entry, comes from another author)}, channels without a picon"""

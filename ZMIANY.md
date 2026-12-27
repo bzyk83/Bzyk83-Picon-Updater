@@ -1,5 +1,9 @@
 # Zmiany
 
+## 1.4.1
+- Loga nadawców trafiają też do katalogu `piconProv_220x132`, z którego czytają niektóre ekrany HD Glass17.
+- Dziennik pokazuje, którzy nadawcy mają logo, a którzy nie.
+
 ## 1.4.0
 - Loga nadawców (piconProv), osobno od pikon kanałów; włącza je „Loga nadawców” w ustawieniach.
 

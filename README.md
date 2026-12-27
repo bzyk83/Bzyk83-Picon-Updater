@@ -6,7 +6,7 @@ Pobiera pikony dla kanałów z bukietów i utrzymuje je aktualne. Napisany od no
 
 OpenATV, OpenPLi, VTi i podobne:
 
-    wget -O /tmp/picon.ipk https://raw.githubusercontent.com/bzyk83/Bzyk83-Picon-Updater/main/paczki/enigma2-plugin-extensions-bzyk83piconupdater_1.4.0_all.ipk
+    wget -O /tmp/picon.ipk https://raw.githubusercontent.com/bzyk83/Bzyk83-Picon-Updater/main/paczki/enigma2-plugin-extensions-bzyk83piconupdater_1.4.1_all.ipk
     opkg install /tmp/picon.ipk
 
 DreamOS: plik `.deb` z katalogu `paczki`, polecenie `dpkg -i`.
@@ -67,6 +67,10 @@ Pikona o tej samej nazwie co nowa jest zastępowana, także gdy pochodzi z inneg
 
 Po włączeniu ustawienia „Loga nadawców” wtyczka zapisuje loga w katalogu, z którego czyta je skin, domyślnie `piconProv`
 (w skinie HD Glass17 w katalogu danych skina). Pokaże je tylko skin, który ma miejsce na logo nadawcy.
+Jeśli obok jest katalog `piconProv_220x132`, loga trafiają także do niego.
+
+W HD Glass17 logo widać na rozszerzonym infobarze, gdy „Drugi typ Pikon” (menu skina, EXTRA INFOBAR) to „only Prov” albo „Sat and Prov”,
+oraz na liście kanałów, ale tylko w niektórych typach: „G17(+several event)” 2–4, „G17 events” 3–6, „Poster” i „Big Icons”.
 
 Plik nazywa się jak nadawca na liście kanałów, wielkimi literami (`CANAL+.png`, `CYFROWY POLSAT.png`).
 Nazwy nadawców pochodzą z `lamedb`, a dla IPTV z plików `/etc/iptvprov.list` i `/etc/my_iptvprov.list` skina HD Glass17 (wiersze `fragment adresu,Nazwa`).

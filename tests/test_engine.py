@@ -202,7 +202,7 @@ class Case(unittest.TestCase):
 		self.put("Autor A/Nadawcy/220x132/canalplus", png(220, 132, "P1"))
 		self.put("Autor A/Nadawcy/220x132/polsatbox", png(220, 132, "P2"))
 		self.write("lamedb", u"eDVB services /4/\nservices\n3abd:00820000:0514:013e:25:0:0\nTVP 1 HD\np:Canal+,c:001\n"
-			u"1:00820000:2:013e:1:0:0\nX\np:CYFROWY POLSAT\n2:00820000:2:013e:1:0:0\nY\np:Inny\n3:00820000:2:013e:1:0:0\nZ\np:a/b\nend\n")
+			u"1:00820000:2:013e:1:0:0\nX\np:CYFROWY POLSAT\n2:00820000:2:013e:1:0:0\nY\np:Inny\n3:00820000:2:013e:1:0:0\nZ\np:a/b\n3abe:00820000:0514:013e:1:0:0\nQ\np:Nowy\nend\n")
 		self.write("userbouquet.a.tv", "#SERVICE 1:0:1:3ABE:514:13E:820000:0:0:0::Canal+\n#DESCRIPTION Canal+\n#SERVICE 1:0:19:3ABD:514:13E:820000:0:0:0:\n")
 		tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "make_repo.py")
 		self.assertEqual(subprocess.call(["/usr/bin/env", "python3", tool, self.col, self.d + "/repo"], stdout=open(os.devnull, "w")), 0)
@@ -211,10 +211,15 @@ class Case(unittest.TestCase):
 		self.assertEqual(len(index["sets"]), 3)
 		logos = os.path.join(self.d, "piconProv")
 		for source in (self.col, self.zip(), self.serve() + "repo/"):
-			r = self.update(source, providers=Profile(logos, "Autor A", "220x132", ""))
+			log = []
+			r = self.update(source, providers=Profile(logos, "Autor A", "220x132", ""), log=log.append)
+			self.assertEqual([l for l in log if "without a logo" in l], ["Providers without a logo: Nowy"])
 			self.assertEqual((r.errors, len(r.missing)), ([], 1))  # the channel Canal+ gets no logo of the provider
 			self.assertEqual(self.files(logos), ["CANAL+", "CANALPLUS", "CYFROWY POLSAT", "POLSATBOX"])
 			self.assertEqual(self.files(), [TVP1.replace("1_0_1_", "1_0_19_")])
+		os.mkdir(logos + "_220x132")
+		self.update(self.col, providers=Profile(logos, "Autor A", "220x132", ""))
+		self.assertEqual(self.files(logos + "_220x132"), self.files(logos))
 		self.write("lamedb", "eDVB services /5/\ns:1:00820000:2:013e:1:0:0,\"A, B\",p:nc+,c:001\n")
 		self.update(self.col, providers=Profile(logos, "Autor A", "220x132", ""))
 		self.assertEqual(self.files(logos), ["CANALPLUS", "NC+", "POLSATBOX"])
