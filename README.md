@@ -1,0 +1,69 @@
+# Bzyk83 Picon Updater (Enigma2)
+
+Pobiera pikony dla kanałów z bukietów i utrzymuje je aktualne. Napisany od nowa, na wzór wtyczki Chocholousek Picons.
+
+## Instalacja
+
+OpenATV, OpenPLi, VTi i podobne:
+
+    wget -O /tmp/picon.ipk https://raw.githubusercontent.com/bzyk83/Bzyk83-Picon-Updater/main/paczki/enigma2-plugin-extensions-bzyk83piconupdater_1.1.0_all.ipk
+    opkg install /tmp/picon.ipk
+
+DreamOS: plik `.deb` z katalogu `paczki`, polecenie `dpkg -i`.
+
+Potem restart GUI. Wtyczka jest w menu wtyczek jako „Bzyk83 Picon Updater”.
+
+## Pikony
+
+Katalog [`picony`](picony) to domyślne źródło wtyczki. Każdy zestaw jest osobnym plikiem ZIP w `picony/sets`.
+
+| Autor | Rozmiary | Warianty |
+|---|---|---|
+| zet71 | 50x30, 100x60, 220x94, 220x132, 330x198, 400x170, 400x240 | 32bit, 8bit |
+
+Pikony są dziełem podanych autorów, a logotypy należą do ich właścicieli.
+
+## Inne źródła
+
+* plik ZIP lub katalog w tunerze (np. na USB); pliki z „picon” lub „pikon” w nazwie wtyczka znajdzie sama w `/tmp`, `/home/root` i `/media/*`,
+* adres pliku ZIP (`https://…/zbior.zip`),
+* adres repozytorium zrobionego przez `tools/make_repo.py`.
+
+Archiwa 7z i RAR trzeba najpierw przepakować do ZIP.
+
+## Układ zbioru
+
+    Autor/220x132/*.png
+    Autor/220x132/czarne/*.png      wariant
+    Autor/100x60/19.2E/*.png        katalogi satelitów są łączone
+
+Rozmiar może być też częścią nazwy (`picon-220x132`). Gdy go brak, wtyczka czyta go z pierwszej pikony w katalogu.
+Pliki nazywają się kodem kanału (`1_0_1_3ABD_514_13E_820000_0_0_0.png`) albo nazwą (`tvp1hd.png`).
+
+## Jak dobierana jest pikona
+
+1. dokładny kod kanału,
+2. ten sam kanał z innym typem usługi (SD/HD/UHD),
+3. nazwa kanału: plik o tej nazwie albo pikona kanału satelitarnego o tej nazwie (przydatne w IPTV),
+4. to samo u innych autorów w tym samym rozmiarze, jeśli włączone jest uzupełnianie braków.
+
+Usuwane są tylko pikony, które zapisała ta wtyczka i których nikt później nie podmienił.
+Pikona o tej samej nazwie co nowa jest zastępowana, także gdy pochodzi z innego źródła.
+
+## Własne repozytorium
+
+    python3 tools/make_repo.py ZBIOR WYNIK --name "Nazwa"
+
+Powstaje `index.json` i `sets/*.zip`; katalog WYNIK można wgrać na dowolny serwer WWW.
+Serwer obsługujący zakresy (HTTP Range) pozwala pobierać tylko potrzebne pikony zamiast całego archiwum.
+
+## Pliki
+
+* `/etc/enigma2/piconupdater.json`: lista pikon zapisanych przez wtyczkę
+* `/tmp/piconupdater.log`: dziennik ostatniej aktualizacji
+* `/tmp/piconupdater_missing.txt`: kanały bez pikony
+
+## Budowanie i testy
+
+    sh build.sh
+    python3 tests/test_engine.py

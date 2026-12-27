@@ -1,0 +1,132 @@
+{
+ "format": 1,
+ "name": "Picony",
+ "sets": [
+  {
+   "author": "zet71",
+   "size": "100x60",
+   "style": "32bit",
+   "url": "sets/zet71-100x60-32bit.zip",
+   "count": 841,
+   "sha256": "7545f80579bf250703d461e304fb2c93c1df9edb7535af91f2a59949241f41aa",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "100x60",
+   "style": "8bit",
+   "url": "sets/zet71-100x60-8bit.zip",
+   "count": 841,
+   "sha256": "34c24f3ebc18327f0dc4c68885c00815cbbe2dd04edd336e11a65a2769d41a3d",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "220x132",
+   "style": "32bit",
+   "url": "sets/zet71-220x132-32bit.zip",
+   "count": 841,
+   "sha256": "44bd0df1f4a2633dcbe542c61d9e7baeb0e7836c52d9ba2fa94546634b67d05a",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "220x132",
+   "style": "8bit",
+   "url": "sets/zet71-220x132-8bit.zip",
+   "count": 841,
+   "sha256": "ecabab727840805e453d23da4d3c7c9f773d6dc9f0b400ac227f00e81b822f08",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "220x94",
+   "style": "32bit",
+   "url": "sets/zet71-220x94-32bit.zip",
+   "count": 841,
+   "sha256": "d3389a69bac461ac9ea3e6c9aa0f60460cb4791acbf9ae0794db5ce5877f28dc",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "220x94",
+   "style": "8bit",
+   "url": "sets/zet71-220x94-8bit.zip",
+   "count": 841,
+   "sha256": "482c2edc589482b4ad3634420381222ad1a7115b9627a51ae109e0cfa85baf05",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "330x198",
+   "style": "32bit",
+   "url": "sets/zet71-330x198-32bit.zip",
+   "count": 841,
+   "sha256": "80d18748f6015235ca6081310cadd3c69eee6c8f1c956c11fdddf36429cf6975",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "330x198",
+   "style": "8bit",
+   "url": "sets/zet71-330x198-8bit.zip",
+   "count": 841,
+   "sha256": "016e72d993362c7f5281c23dc976e5595cd9fe25daf524a8ad2b1220444aeba9",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "400x170",
+   "style": "32bit",
+   "url": "sets/zet71-400x170-32bit.zip",
+   "count": 841,
+   "sha256": "519f0ee1f556417e27c787eae569850ec4fcc54bbc3060c304f90de55095ccdc",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "400x170",
+   "style": "8bit",
+   "url": "sets/zet71-400x170-8bit.zip",
+   "count": 841,
+   "sha256": "e1a90dc8fb6f8ec0ebc3c00c9a34c4e7b6807c538fee88288fce1a3e9163a15f",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "400x240",
+   "style": "32bit",
+   "url": "sets/zet71-400x240-32bit.zip",
+   "count": 841,
+   "sha256": "0addb9010aa002b152ffc88f94fb7e36bfcac430f0c0bc24359de3f67cf668f9",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "400x240",
+   "style": "8bit",
+   "url": "sets/zet71-400x240-8bit.zip",
+   "count": 841,
+   "sha256": "77040911598542385fc8a27b5074341544da4c709b6e033ab471357ebaa06a7c",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "50x30",
+   "style": "32bit",
+   "url": "sets/zet71-50x30-32bit.zip",
+   "count": 841,
+   "sha256": "83778aef8191f939dda602c57189b1f5161c570e2df986a6139bc20ecddabf2c",
+   "updated": "2026-12-27"
+  },
+  {
+   "author": "zet71",
+   "size": "50x30",
+   "style": "8bit",
+   "url": "sets/zet71-50x30-8bit.zip",
+   "count": 841,
+   "sha256": "f74712899f8a34c232bb296cfda404ec9d21ba509e52a7ac7f5545b20c1848eb",
+   "updated": "2026-12-27"
+  }
+ ]
+}
